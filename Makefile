@@ -209,7 +209,8 @@ logs:
 	cd tests && docker compose logs -f | cat
 
 clean: down
-	# Remove any leftover test-related volumes if they exist.
-	cd tests && volumes=$$(docker volume ls -q | grep -E '(wp_data|db_data)' || true); \
+	# Remove any leftover volumes of this compose project only.
+	cd tests && project=$$(docker compose config | sed -n 's/^name: //p'); \
+		volumes=$$(docker volume ls -q --filter label=com.docker.compose.project=$$project); \
 		if [ -n "$$volumes" ]; then docker volume rm $$volumes; fi
 
