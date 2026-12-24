@@ -3,7 +3,7 @@ Contributors: Ipstenu, mikeschroder, techpriester, danielbachhuber, dvershinin
 Tags: proxy, purge, cache, varnish, nginx
 Requires at least: 5.0
 Tested up to: 7.2
-Stable tag: 5.13.0
+Stable tag: 5.13.1
 Requires PHP: 7.4
 License: Apache License 2.0
 License URI: https://www.apache.org/licenses/LICENSE-2.0
@@ -266,7 +266,7 @@ Developers: turn the feature off with `define( 'VHP_DISABLE_SITEMAP_PURGE', true
 
 = Is there a limit to how many pages I can purge at once? =
 
-Not really, but in order to prevent your site from crashing by running the same checks over and over, if you try to purge more than 50 URLs at once, the plugin will do a full purge. Normally this never happens, but there are some plugins that hook into the options to add more pages to purge on an update.
+Not really, but in order to prevent your site from crashing by running the same checks over and over, if you try to purge more than 50 URLs at once, the plugin will do a full purge. With Background (cron) purging the URLs are queued instead, and only the queue's own cap (1,000 URLs) leads to a full purge. Normally this never happens, but there are some plugins that hook into the options to add more pages to purge on an update.
 
 You can change this value in your settings, or via the define VHP_VARNISH_MAXPOSTS in your `wp-config.php` file.
 
@@ -482,6 +482,9 @@ add_filter( 'varnish_http_purge_x_varnish_header_name', 'change_varnish_header' 
 
 == Upgrade Notice ==
 
+= 5.13.1 =
+Background (cron) purging no longer turns one post save into a full cache purge.
+
 = 5.13.0 =
 XML sitemaps from Yoast SEO are now purged when their content changes, so your proxy can cache them for a day or longer. Adds `wp varnish purge --sitemaps`.
 
@@ -492,6 +495,11 @@ Security fix: the manual per-page purge action now only ever purges URLs on your
 Cron-mode (async purge queue) is no longer auto-enabled when `DISABLE_WP_CRON` is defined. If your site relied on that behaviour and you want to keep the async queue, add `define( 'VHP_ENABLE_CRON_PURGING', true );` to wp-config.php, or enable the option in the plugin settings. Most sites running system cron will be unaffected — synchronous purges are faster and avoid the stuck-queue class of bugs this release fixes.
 
 == Changelog ==
+
+= 5.13.1 (2026-12) =
+* Fix: With Background (cron) purging, saving a post that produced 50 or more URLs queued a full purge, so one edit could empty the whole cache. Queued purges now always keep the individual URLs. The "Maximum Individual URLs before Full Purge" limit applies to purges sent during the request; the queue's own cap (1,000 URLs, `vhp_purge_queue_max_urls` filter) still turns a flood into a full purge.
+* Fix: Stray closing tag in the "Maximum Individual URLs before Full Purge" settings help.
+* Dev: `make clean` removes only the test stack's own Docker volumes.
 
 = 5.13.0 (2026-11) =
 * New: XML sitemaps are purged when the content they list changes (Yoast SEO). Publishing, updating, unpublishing or deleting a published post purges the sitemap index, the post type sitemap and the sitemaps of the post's taxonomies; term and user changes purge the taxonomy and author sitemaps; saving a draft purges nothing. Sitemaps can now be cached for a day or longer without going stale. Paginated sitemaps are purged with one wildcard request. Sitemap purges do not count toward the 50 URL full-purge limit and work in Cache Tags mode and with Background Purging.

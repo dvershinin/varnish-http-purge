@@ -1,5 +1,11 @@
 ## CHANGELOG
 
+= 5.13.1 =
+* December 2026
+* Fix: With Background (cron) purging, saving a post that produced 50 or more URLs queued a full purge, so one edit could empty the whole cache. Queued purges now always keep the individual URLs. The "Maximum Individual URLs before Full Purge" limit applies to purges sent during the request; the queue's own cap (1,000 URLs, `vhp_purge_queue_max_urls` filter) still turns a flood into a full purge.
+* Fix: Stray closing tag in the "Maximum Individual URLs before Full Purge" settings help.
+* Dev: `make clean` removes only the test stack's own Docker volumes.
+
 = 5.13.0 =
 * November 2026
 * New: XML sitemaps are purged when the content they list changes (Yoast SEO). Publishing, updating, unpublishing or deleting a published post purges the sitemap index, the post type sitemap and the sitemaps of the post's taxonomies; term and user changes purge the taxonomy and author sitemaps; saving a draft purges nothing. Sitemaps can now be cached for a day or longer without going stale. Paginated sitemaps are purged with one wildcard request. Sitemap purges do not count toward the 50 URL full-purge limit and work in Cache Tags mode and with Background Purging.
