@@ -1353,14 +1353,12 @@ class VarnishPurger {
 				}
 			}
 
-			// If there are more than vhp_varnish_max_posts_before_all URLs to purge (default 50),
-			// do a purge ALL instead. Else, enqueue or purge the individual URLs.
+			// In cron-mode, always enqueue the URLs: vhp_varnish_max_posts_before_all bounds
+			// synchronous requests, while the queue's own cap bounds the queue.
+			// Otherwise, if there are that many URLs or more (default 50), do a purge ALL
+			// instead of purging them one by one.
 			if ( $cron_mode ) {
-				if ( $max_posts <= $count ) {
-					$this->enqueue_full_purge();
-				} else {
-					$this->enqueue_urls( $purge_urls );
-				}
+				$this->enqueue_urls( $purge_urls );
 			} elseif ( $max_posts <= $count ) {
 					// Too many URLs, purge all instead.
 					$this->purge_url( $this->the_home_url() . '/?vhp-regex' );

@@ -176,6 +176,71 @@ def test_cron_mode_url_purge_queue_and_process(fresh_post):
     _clear_queue()
 
 
+def _set_purge_all_limit(value):
+    """Set how many URLs one request may purge before it purges everything.
+
+    Args:
+        value (int): New value of vhp_varnish_max_posts_before_all.
+
+    Returns:
+        dict: The test API's answer, with the stored value.
+    """
+    r = requests.post(
+        f"{API_BASE}/option",
+        json={"name": "vhp_varnish_max_posts_before_all", "value": value},
+    )
+    r.raise_for_status()
+    return r.json()
+
+
+def test_cron_mode_queues_urls_past_the_synchronous_limit(fresh_post):
+    """Check that cron-mode queues a save's URLs even past the purge-all limit.
+
+    The limit bounds the PURGE requests one page load sends. A queued purge
+    sends nothing during the page load, so the URLs go to the queue however
+    many they are, and the queue's own cap (vhp_purge_queue_max_urls) is what
+    turns a flood into a full purge.
+
+    Args:
+        fresh_post (tuple[int, str]): ID and URL of a newly published post.
+    """
+    _set_cron_mode("force_on")
+    _clear_queue()
+    # Any post save produces more than two URLs (permalink, feeds, REST...).
+    _set_purge_all_limit(2)
+
+    try:
+        post_id, url = fresh_post
+
+        rq = requests.put(
+            f"{API_BASE}/post/{post_id}",
+            json={"content": f"Past the limit in cron-mode {time.time()}"},
+        )
+        rq.raise_for_status()
+
+        # The queue is written when the save request shuts down.
+        queue = _queue_status()
+        for _ in range(12):
+            if queue["full"] or queue["urls"]:
+                break
+            time.sleep(0.5)
+            queue = _queue_status()
+
+        assert queue["full"] is False, (
+            "cron-mode queued a full purge for one post save: the synchronous "
+            "purge-all limit must not apply to queued purges"
+        )
+        assert len(queue["urls"]) > 2, queue
+        post_path = urlparse(url).path.rstrip("/")
+        assert any(
+            urlparse(u).path.rstrip("/") == post_path for u in queue["urls"]
+        ), f"post URL {post_path} missing from the queue: {queue['urls']}"
+    finally:
+        _set_purge_all_limit(50)
+        _set_cron_mode("force_off")
+        _clear_queue()
+
+
 def test_cron_mode_tag_purge_queue_and_process(fresh_post):
     # Enable tag-based purging and cron-mode, and start with a clean queue.
     _set_cron_mode("force_on")
